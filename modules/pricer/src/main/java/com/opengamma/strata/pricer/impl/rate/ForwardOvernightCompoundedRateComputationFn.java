@@ -112,10 +112,10 @@ public class ForwardOvernightCompoundedRateComputationFn
       this.accrualFactorCutoff = new double[cutoffOffset - 1];
       LocalDate currentFixing = lastFixing;
       for (int i = 0; i < cutoffOffset - 1; i++) {
-        currentFixing = computation.getFixingCalendar().previous(currentFixing);
         LocalDate effectiveDate = computation.calculateEffectiveFromFixing(currentFixing);
         LocalDate maturityDate = computation.calculateMaturityFromEffective(effectiveDate);
         accrualFactorCutoff[i] = dayCount.yearFraction(effectiveDate, maturityDate);
+        currentFixing = computation.getFixingCalendar().previous(currentFixing);
       }
       this.lastFixingNonCutoff = currentFixing;
       LocalDate startUnderlyingPeriod = computation.calculateEffectiveFromFixing(firstFixing);

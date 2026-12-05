@@ -267,6 +267,31 @@ public class ForwardOvernightCompoundedRateComputationFnTest {
     }
   }
 
+  /** Two days cutoff and the last fixing is a Friday. The cutoff fixing accrues over the weekend (3 days),
+   * not over the 1 day of the last non-cutoff fixing.*/
+  @Test
+  public void rateFedFund2CutOffForwardFridayLastFixing() { // publication=1, cutoff=2, effective offset=0, Forward
+    LocalDate startDate = date(2015, 1, 7);
+    LocalDate endDate = date(2015, 1, 12); // Monday: the last fixing is Friday 9 January
+    OvernightCompoundedRateComputation ro =
+        OvernightCompoundedRateComputation.of(USD_FED_FUND, startDate, endDate, 2, REF_DATA);
+    OvernightIndexRates mockRates = mock(OvernightIndexRates.class);
+    when(mockRates.getIndex()).thenReturn(USD_FED_FUND);
+    when(mockRates.getValuationDate()).thenReturn(date(2015, 1, 1));
+    SimpleRatesProvider simpleProv = new SimpleRatesProvider(mockRates);
+    // non-cutoff fixings 7 and 8 January accrue from 7 to 9 January
+    double afNonCutoff = USD_FED_FUND.getDayCount().yearFraction(date(2015, 1, 7), date(2015, 1, 9));
+    double rateNonCutoff = FORWARD_RATES[0];
+    when(mockRates.periodRate(USD_OBS[0], date(2015, 1, 9))).thenReturn(rateNonCutoff);
+    // cutoff fixing Friday 9 January accrues from 9 to 12 January, at the rate fixed on 8 January
+    double afCutOff = USD_FED_FUND.getDayCount().yearFraction(date(2015, 1, 9), date(2015, 1, 12));
+    when(mockRates.rate(USD_OBS[1])).thenReturn(FORWARD_RATES[1]);
+    double rateExpected = ((1.0d + rateNonCutoff * afNonCutoff) * (1.0d + FORWARD_RATES[1] * afCutOff) - 1.0d)
+        / (afNonCutoff + afCutOff);
+    double rateComputed = OBS_FWD_ONCMP.rate(ro, DUMMY_ACCRUAL_START_DATE, DUMMY_ACCRUAL_END_DATE, simpleProv);
+    assertThat(rateComputed).isCloseTo(rateExpected, offset(TOLERANCE_RATE));
+  }
+
   /** Two days cutoff and the period is entirely forward. Test forward part plus cutoff specifics against FD.
    * Almost all Overnight Compounding coupon (OIS) don't use cutoff period.*/
   @Test
